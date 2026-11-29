@@ -423,6 +423,70 @@ all present, then signs with a self-signed certificate. Without .NET Native
 installed the shell runs on the JIT, which works the same and starts a little
 slower.
 
+## Android
+
+The launcher also ships as an arm64 APK for Android 7.0 and newer. It talks to
+the game through an in-process JVM bridge, so the game window is drawn inside
+the launcher rather than in a separate app.
+
+- [Tessera Launcher 1.0.0 (Android arm64)](https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.2/Tessera.Launcher-1.0.0-arm64.apk)
+
+Allow "install unknown sources" on the phone, then open the APK. It is signed
+with the same certificate as the Windows package, so a build signed with the
+same identity replaces it without an uninstall.
+
+### Crash logs land in "Downloads" without a cable
+
+There is no USB debugging involved. If the app dies, the next launch writes the
+crash report to `Downloads / Tessera` through `MediaStore`, and the phone's own
+file manager is enough to pull it off the device.
+
+Three layers cover the failure modes:
+
+1. **Early native capture.** `libtessera_boot.so` is loaded from the Java
+   `Application` subclass in `attachBaseContext`, and its constructor installs
+   signal handlers (`SIGSEGV`, `SIGABRT`, `SIGBUS`, `SIGILL`, `SIGFPE`,
+   `SIGSYS`) before the Mono runtime comes up. The handler writes the fault
+   context to the app's private directory and then **hands the signal back to
+   the previous handler** — CoreCLR and ART both use `SIGSEGV` and `SIGTRAP`
+   for null checks and stack probing, so stealing those signals during startup
+   turns managed null references into a silent exit instead of a
+   `NullReferenceException`.
+2. **System exit history.** `ApplicationExitInfo` returns the full tombstone
+   of the previous native crash, even for a process that died before any
+   managed code ran.
+3. **Automatic export.** On the next start `CrashExport.ExportPending` copies
+   whatever the first two layers collected into `Downloads / Tessera`, with a
+   timestamp in the filename. Settings also has an "export diagnostics" button
+   that writes the complete diagnostic bundle to the same folder.
+
+### Two causes of "it crashes the moment it opens"
+
+Both were found the hard way and both are now guarded by the build.
+
+**The native autoload table was not stripped.** `.NET for Android` walks
+`ApplicationConfig.native_libraries` in `libxamarin-app.so` and calls
+`System.loadLibrary` for every entry. The bundled Pojav and FCL libraries are
+meant for the game JVM — their `JNI_OnLoad` only recognises
+`org/lwjgl/glfw/CallbackBridge` — so ART loading them aborts the process
+*before the first line of managed code*, which is why the crash log was always
+empty. `tools/strip-native-autoload.py` removes them from the table, and the
+build now runs it (plus `zipalign` and a re-sign) on every package.
+
+**Stale build output.** An incremental build leaves the previous run's
+ReadyToRun image in `obj\`, so `libassembly-store.so` ends up holding an old
+R2R image next to a new assembly. CoreCLR verifies the MVID recorded in the
+R2R header at load time, fails, and aborts. The build therefore does a clean
+rebuild by default, and two gates block a bad package from ever shipping:
+
+- `android/check-r2r.py` — checks that the R2R image and the managed assembly
+  match. The test is that the assembly's MVID occurs exactly once in the image.
+- `android/verify-apk.py` — checks the package: JNI symbols present,
+  `TesseraApp` defined exactly once in the dex, `libassembly-store.so` present
+  and non-empty, `Manifest` pointing at `com.tessera.launcher.TesseraApp`.
+
+Either gate failing aborts the build.
+
 ## Known limitations
 
 - **A Microsoft account must own Java Edition.** Login uses Minecraft's own
