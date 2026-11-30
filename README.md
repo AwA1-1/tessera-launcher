@@ -37,7 +37,7 @@ following two steps for you, or do them by hand.
 The `.msix` is not stored in the repository. It is a 42 MB binary and GitHub's
 API refuses blobs that large, so it is published as a release asset instead:
 
-- [Tessera Launcher 1.0.1 (x64)](https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.1/Tessera.Launcher-1.0.1-x64.msix)
+- [Tessera Launcher 1.0.3 (x64)](https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.3/Tessera.Launcher-1.0.3-x64.msix)
 
 `install.bat` looks for `Tessera.Launcher.msix` next to itself and downloads it
 from the latest release when the file is missing, so a fresh clone is still a
@@ -65,6 +65,10 @@ so you know what you are getting into.
 
 ### Instances
 
+An instance *is* the thing you installed — a vanilla version, a loader build, or
+a modpack. Installing any of them creates a new instance, which is what gives you
+version isolation.
+
 Every instance is its own game directory under `instances\<slug>\` with separate
 `mods`, `saves`, `config` and skin folders. `versions`, `libraries` and `assets`
 are shared through NTFS directory junctions rather than copied, so a second
@@ -72,6 +76,23 @@ instance does not cost another few hundred MB. Deleting an instance detaches the
 junctions first, which is the difference between removing one instance and
 removing every shared version by accident. Folder names are ASCII-only (old
 Forge builds mis-read non-ASCII paths); the display name can be anything.
+
+- **Installing a modpack** creates an instance named after the pack and writes
+  the mods and overrides into that instance's own directory, so a second pack
+  cannot mix its mods into the first one. The instance records the pack name and
+  the cached `.mrpack`, and installing the same pack again updates that instance
+  instead of creating another.
+- **Installing a vanilla version or a loader** creates an instance too. If an
+  instance already uses that version (a reinstall, or a pack that needs it),
+  nothing new is created — and the default instance does not count, it is only
+  the home of the shared files.
+- **Deleting a version deletes the instances that use it**, files included.
+  This is the fix for the bug where deleting a modpack made it disappear from the
+  UI while its mods stayed on disk: the delete used to remove only
+  `versions\<id>`. The default instance cannot be removed, so only its version
+  reference is cleared.
+- **Deleting an instance also deletes the cached `.mrpack`**, and only when that
+  file really sits under `data\packs\`.
 
 ### Installing a version
 
