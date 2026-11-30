@@ -37,7 +37,7 @@ following two steps for you, or do them by hand.
 The `.msix` is not stored in the repository. It is a 42 MB binary and GitHub's
 API refuses blobs that large, so it is published as a release asset instead:
 
-- [Tessera Launcher 1.0.3 (x64)](https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.3/Tessera.Launcher-1.0.3-x64.msix)
+- [Tessera Launcher 1.0.4 (x64)](https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.4/Tessera.Launcher-1.0.4-x64.msix)
 
 `install.bat` looks for `Tessera.Launcher.msix` next to itself and downloads it
 from the latest release when the file is missing, so a fresh clone is still a
