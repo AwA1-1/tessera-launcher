@@ -358,6 +358,34 @@ uwp-native\install.bat   :: 标准安装；证书不受信任时自动退回开�
    导致必然误报，项目文件里用同名空目标覆盖掉即可。
 3. 未安装 .NET Native 时导出的是 `UseDotNetNativeToolchain=false`（JIT 运行），功能一致、启动稍慢。
 
+### 框架依赖（0x80073CF3 / 装上了却一启动就闪退）
+
+这个包是**普通托管 UWP**（x64 / x86 不走 .NET Native），清单里因此带着几条
+`<PackageDependency>`。装过 Visual Studio 的机器这些框架包早就在了，所以一直没人注意；
+干净系统上它们是缺的，表现有两种：`Add-AppxPackage` 直接报 `0x80073CF3`（依赖项缺失），
+或者开发者模式注册装上了、双击却闪退。
+
+| 架构 | 框架包 | 最低版本 | 作用 |
+| --- | --- | --- | --- |
+| x64 / x86 | `Microsoft.VCLibs.140.00` | 14.0.33519.0 | C++ 运行库（UWPShim 与 XAML 底层） |
+| x64 / x86 | `Microsoft.NET.CoreRuntime.2.2` | 2.2.31331.1 | 托管 UWP 的 CLR |
+| x64 / x86 | `Microsoft.NET.CoreFramework.Debug.2.2` | 2.2.31327.1 | 框架程序集（UWP SDK 默认注入） |
+| arm64 | `Microsoft.VCLibs.140.00` | 14.0.33519.0 | 同上 |
+| arm64 | `Microsoft.NET.Native.Framework.2.2` | 2.2.29512.0 | .NET Native 框架 |
+| arm64 | `Microsoft.NET.Native.Runtime.2.2` | 2.2.28604.0 | .NET Native 运行时 |
+
+三个包都是微软签名的官方再分发件，不依赖我们的自签名证书。Release 里按架构各带一份，
+文件名就是包名加架构（`Microsoft.VCLibs.140.00-x64.appx` 这种）：
+
+- `install.bat` 会先按本机架构检测这几项，缺哪个从 Release 下哪个（落到 `deps\`，下次复用），
+  每个都校验 SHA-256，装完再装主包 —— 干净系统上一条命令装完；
+- 只想补依赖：`powershell -ExecutionPolicy Bypass -File tools\install.ps1 -DepsOnly`；
+- 离线装：把对应架构的 `.appx` 放进 `deps\`，然后
+  `Add-AppxPackage -Path Tessera.Launcher-1.0.5-x64.msix -DependencyPath .\deps\*.appx`。
+
+报错对照：`0x80073CF3` 缺依赖；`0x80073CFB` 同版本已装过（不是错误，
+说明依赖齐了）；`0x800B0109` 是主包证书没被信任，与依赖无关。
+
 ### 启动闪退怎么查
 
 UWP 外壳闪一下就没，多半是包不自洽，不是逻辑问题。排查顺序：
