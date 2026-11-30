@@ -109,20 +109,24 @@ powershell -ExecutionPolicy Bypass -File .\build-apk.ps1
 需要 .NET 11 SDK 与 JDK 17/21（.NET for Android 不认 JDK 25，会报 `XA0030`）。
 脚本会用 `android\tessera.keystore` 正式签名，仅支持 arm64 设备（minSdk 24 / Android 7.0 起）。
 
-**手机上直接装（不用数据线、不用电脑）**：
+**手机上直接装：暂不提供在线下载**
 
-    https://github.com/AwA1-1/tessera-launcher/releases/download/v1.0.2/Tessera.Launcher-1.0.0-arm64.apk
+安卓端目前只做到「能装、能开界面」，还没验证到「JVM 建起来后真正进入游戏」。
+GitHub Release 上的历史 APK（含 1.0.7）已全部下架，避免有人装到半成品。
+等真机能稳定进世界、无已知 bug 之后才重新发布，下载链接届时放回这里。
 
-用手机浏览器打开这个链接下载，然后在文件管理器里点它安装（需允许「安装未知来源应用」）。
-签名证书和 Windows 包是同一个，所以能直接覆盖安装，不用先卸载旧版。
+自测请用本机构建产物 `dist\android\`（见上面出包流程），签名证书和 Windows 包是同一个，
+能直接覆盖安装，不用先卸载旧版。
 
 出包文件名带标注，别认错：
 
 | 文件 | 含义 |
 | --- | --- |
-| `dist\android\Tessera-1.0.0-arm64-最新.apk` | 当前最新构建，**装这一份** |
-| `dist\android\Tessera-1.0.0-arm64-旧包.apk` | 上一版，留作回退 |
-| `dist\android\Tessera-1.0.0-arm64.apk` | 与「最新」内容相同（老路径兼容） |
+| `dist\android\Tessera-<版本>-arm64-最新.apk` | 当前最新构建，**装这一份** |
+| `dist\android\Tessera-<版本>-arm64-旧包.apk` | 上一版，留作回退 |
+| `dist\android\Tessera-<版本>-arm64.apk` | 与「最新」内容相同（老路径兼容） |
+
+文件名里的版本号跟着 csproj 的 `ApplicationVersion` 走，每次出包自动变。
 
 每次出包脚本会自动把上一轮的「最新」挪到「旧包」位置，所以这两个名字一直可靠。
 
