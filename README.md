@@ -273,6 +273,20 @@ classpath 条目、每个阶段）和**最近一次游戏日志的末尾** —�
    会抛 `UnsupportedClassVersionError`，那行栈埋在几千行日志里基本看不见。
    现在启动前比一次，低了就直接说「这个版本需要 Java 21，现在用的是 17」。
 
+7. **JRE 环境属性自己补，VM 一起来先自检** —— 桌面上是 `java` 启动器按 locale
+   帮我们算好 `sun.jnu.encoding` 的，我们直接调 `JNI_CreateJavaVM`，这层照顾
+   就没有了。安卓既没有 `LANG` / `LC_ALL`，bionic 的 `setlocale` 也只认
+   C / C.UTF-8，属性于是为空 —— 而 JDK 17 把 `sun.jnu.encoding` 当**必需项**
+   缓存，`java.nio.file` 的第一跳就要用它。症状是
+   `Could not initialize class java.nio.file.FileSystems$DefaultFileSystemHolder`，
+   之后所有碰 NIO 的类（包括 `net.minecraft.client.main.Main`）都只剩这一句，
+   看着像「客户端 jar 里没这个类」，其实 jar 一点问题都没有。
+   现在显式传 `sun.jnu.encoding` / `native.encoding` / `user.dir`，并把 JRE 自己的
+   `lib` 与 `lib/server` 补进 `java.library.path`（`libnio` 这一批就在那儿，
+   桌面启动器同样会自动加）。VM 建好之后还先摸一次
+   `FileSystems.getDefault()`：失败就地停下，把**第一次**的异常连同 `Caused by`
+   链一起打出来 —— 而不是让 `Main` 去撞那句已经丢了根因的二手信息。
+
 ## UWP 应用包版（MSIX）
 
 `uwp\` 目录是同一套代码的 **UWP 应用模型**版本：打完包后应用有包标识、开始菜单磁贴、
