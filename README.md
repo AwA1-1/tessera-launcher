@@ -236,23 +236,39 @@ R2R 镜像 Tessera.Android.r2r.dll     哈希不同  → 陈旧产物
    直接写权限，这是官方唯一支持的写法；Android 9 及以下直接 `File.WriteAllText`。
    文件名带 `MMdd-HHmmss` 时间戳。
 
-设置页还有个「导出诊断信息到「下载」」按钮，会把完整诊断（应用信息、
-设备信息、退出历史、崩溃日志）一次性导出到同一目录。
+设置页还有个「导出诊断信息到「下载」」按钮，会把完整诊断一次性导出到同一目录：
+应用与设备信息、退出历史、崩溃日志，再加**启动器记录**（jar 预检结果、
+classpath 条目、每个阶段）和**最近一次游戏日志的末尾** —— Java 层抛的异常栈
+就在后者里面，以前这一半恰好被漏掉了。
 用户拿手机自带文件管理器打开「下载」就能取走，全程不需要电脑。
 
-4. **主类必须走系统 ClassLoader** —— 游戏的 `main` 跑在我们自己
+4. **主类按三条路加载，每一步都留原因** —— 游戏的 `main` 跑在我们自己
    `pthread_create` 的线程上（先 `AttachCurrentThread`）。JNI 规范里
    `FindClass` 用的是「最近一层 Java 栈帧所属的 ClassLoader」，而原生线程身上
    没有 Java 栈帧，HotSpot 于是退回 bootstrap loader —— 它只认 JDK 自己的
    `jrt:/` 镜像，`java.class.path` 里那几十个 jar 一个都看不见。
-   症状就是日志里的「JVM 建好了 → 找不到主类 net.minecraft.client.main.Main」，
-   而 `versions\<id>\<id>.jar` 明明躺在磁盘上、也明明在 classpath 里。
-   现在先试 `FindClass`，失败再走
-   `ClassLoader.getSystemClassLoader()` + `Class.forName(name, true, loader)`
-   （AppClassLoader 读的正是 `java.class.path`）。同时托管侧在拼 classpath 时
-   会硬校验客户端 jar 在不在，缺了直接报「版本没装完整」，不让用户对着
-   「找不到主类」猜。
-5. **Java 版本对不上直接拦** —— 版本 json 里的 `javaVersion.majorVersion`
+   现在依次试：
+
+   1. `FindClass` —— 某些 JRE 把 launcher 类装进了 boot 层，这条路最短
+   2. `ClassLoader.getSystemClassLoader()` + `Class.forName(name, false, loader)`
+      —— AppClassLoader 读的正是 `java.class.path`
+   3. 用 `create_jvm` 留下的 classpath 原文自建一个 `URLClassLoader` 兜底 ——
+      万一这个 JRE 的 `java.class.path` 为空或被 jlink 裁掉
+
+   每一步失败都把**具体异常**打出来（`ClassNotFoundException` /
+   `UnsupportedClassVersionError` / 静态初始化失败是三种完全不同的毛病），
+   三条都失败才报「这些 jar 里确实没有这个类」。
+
+   同时在 JVM 建好之后立刻回读一次 `System.getProperty("java.class.path")`，
+   把「JVM 实际生效的长度与项数」和「托管侧给了几项」并排打出来 ——
+   这是分辨「jar 没进 classpath」和「类不在 jar 里」的唯一可靠依据。
+5. **启动前先验客户端 jar** —— `File.Exists` 只说明有个文件在那儿：0 字节残包、
+   下了一半的 jar、镜像返回的 HTML 错误页都能过这一关，然后统统变成同一句
+   「找不到主类」。现在启动前用 `ZipFile` 把客户端 jar 真打开，找一趟
+   `<mainClass>.class`；找不到就**自动重下**（sha1 校验通过才落盘）再验一次，
+   仍然不对就明确说「这个版本的清单可能指向了错误文件」。
+   验过之后，`classpath` 的条目名、客户端 jar 的完整路径都写进诊断文件。
+6. **Java 版本对不上直接拦** —— 版本 json 里的 `javaVersion.majorVersion`
    就是 Mojang 写的目标版本。Java 17 去加载 1.21 的 class（class file 65）
    会抛 `UnsupportedClassVersionError`，那行栈埋在几千行日志里基本看不见。
    现在启动前比一次，低了就直接说「这个版本需要 Java 21，现在用的是 17」。
