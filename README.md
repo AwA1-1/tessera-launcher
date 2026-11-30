@@ -374,6 +374,9 @@ uwp-native\install.bat   :: 标准安装；证书不受信任时自动退回开�
 | arm64 | `Microsoft.NET.Native.Framework.2.2` | 2.2.29512.0 | .NET Native 框架 |
 | arm64 | `Microsoft.NET.Native.Runtime.2.2` | 2.2.28604.0 | .NET Native 运行时 |
 
+> 表里的版本是 Release 实际附带的版本，都高于包清单要求的最低版本（arm64 的
+> `Microsoft.VCLibs.140.00` 清单只要求 14.0.22929.0，附件给的是 14.0.33519.0）。
+
 三个包都是微软签名的官方再分发件，不依赖我们的自签名证书。Release 里按架构各带一份，
 文件名就是包名加架构（`Microsoft.VCLibs.140.00-x64.appx` 这种）：
 

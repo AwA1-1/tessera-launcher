@@ -1,0 +1,8 @@
+# install.bat 会从 Release 下载这些，不进仓库
+/deps/
+/Tessera.Launcher*.msix
+/stage/
+
+# 构建产物
+/obj/
+/bin/
