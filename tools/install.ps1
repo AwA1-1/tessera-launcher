@@ -178,14 +178,17 @@ if ($arch -ne 'x64') { $msix = Join-Path $here ("Tessera.Launcher.{0}.msix" -f $
 
 if (-not (Test-Path $msix)) {
     Write-Host '没找到本地安装包，从 GitHub Release 下载…'
-    $assetName = "Tessera.Launcher-{0}.msix" -f $arch
     $rel = Get-ReleaseInfo
-    $asset = $rel.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
+    # 附件名形如 Tessera.Launcher-1.0.5-x64.msix：架构后缀才是判据，
+    # 不能靠「第一个 msix」—— 那可能是 arm64 的
+    $asset = $rel.assets | Where-Object { $_.name -like "Tessera.Launcher-*-$arch.msix" } |
+        Select-Object -First 1
     if (-not $asset) {
-        # 老 release 可能只有不带架构后缀的那个名字
-        $asset = $rel.assets | Where-Object { $_.name -like '*.msix' } | Select-Object -First 1
+        # 老 release 可能只有不带架构后缀的那个名字（x64）
+        $asset = $rel.assets | Where-Object { $_.name -like 'Tessera.Launcher*.msix' } |
+            Select-Object -First 1
     }
-    if (-not $asset) { throw "GitHub 上没找到安装包，请手动下载：$RELEASE_PAGE" }
+    if (-not $asset) { throw "GitHub 上没找到 $arch 安装包，请手动下载：$RELEASE_PAGE" }
     $msix = Join-Path $here $asset.name
     try {
         Get-ReleaseAsset $asset.name $msix
