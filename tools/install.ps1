@@ -4,6 +4,8 @@
 )
 
 $ErrorActionPreference = 'Stop'
+# 下载大包时 Invoke-WebRequest 的进度条会在控制台刷几百行，关掉
+$ProgressPreference = 'SilentlyContinue'
 
 # 目录跟着脚本走：整份拷到别处（比如 dist）也能直接装，不必改路径
 $here = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'D:\minecraftluncher\uwp-native' }
@@ -143,11 +145,22 @@ foreach ($dep in $DEPENDENCIES[$arch]) {
         # 这不是失败 —— 依赖是满足的
         if ($msg -match '0x80073CFB|0x80073D06|0x80073CF9|already installed|higher version') {
             Write-Host ("  {0} 已有更合适的版本，跳过" -f $dep.Name) -ForegroundColor DarkGray
-        } else {
-            throw ("安装依赖 " + $dep.Name + " 失败：" + $msg + "`n" +
-                   "若提示证书不受信任，说明系统策略禁止侧载框架包：`n" +
-                   "  设置 → 更新和安全 → 开发者选项 → 打开「旁加载应用」")
+            continue
         }
+        # 重装同一版本（资源被运行中的应用占着）会报 0x80073D02；
+        # 先复查一遍，确实已经满足就当成功，免得为了一次无害的冲突整条安装失败
+        $again = Get-InstalledDependency $dep
+        if ($again) {
+            Write-Host ("  {0} {1} 已在位（重装被占用拦下，不影响使用）" -f $dep.Name, $again.Version) -ForegroundColor DarkGray
+            continue
+        }
+        if ($msg -match '0x80073D02') {
+            throw ("安装依赖 " + $dep.Name + " 时文件被占用：`n" + $msg + "`n`n" +
+                   "关掉列出的应用（或重启）后重跑 install.bat。")
+        }
+        throw ("安装依赖 " + $dep.Name + " 失败：" + $msg + "`n" +
+               "若提示证书不受信任，说明系统策略禁止侧载框架包：`n" +
+               "  设置 → 更新和安全 → 开发者选项 → 打开「旁加载应用」")
     }
 }
 
